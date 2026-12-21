@@ -155,7 +155,9 @@ async function listTargetPages(port) {
       t.type === 'page' &&
       t.webSocketDebuggerUrl &&
       !String(t.url || '').startsWith('devtools://') &&
-      !String(t.url || '').startsWith('chrome-extension://')
+      !String(t.url || '').startsWith('chrome-extension://') &&
+      !String(t.url || '').startsWith('data:') &&
+      !String(t.url || '').startsWith('about:')
   );
 }
 

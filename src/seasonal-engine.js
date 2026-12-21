@@ -4301,8 +4301,9 @@
       setSuppressed(suppressed) {
         if (isSuppressed === suppressed) return;
         isSuppressed = suppressed;
-        cornerWrap.style.display = suppressed ? 'none' : '';
-        topWrap.style.display = suppressed ? 'none' : '';
+        // Hide only the canvases (keep topWrap visible so the hover switcher button & ridge menu stay accessible)
+        cornerCanvas.style.display = suppressed ? 'none' : 'block';
+        topCanvas.style.display = suppressed ? 'none' : 'block';
         if (suppressed) {
           stopCornerLoop();
           stopTopLoop();
