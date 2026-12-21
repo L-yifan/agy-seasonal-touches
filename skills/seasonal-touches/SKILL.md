@@ -1,6 +1,11 @@
 ---
 name: seasonal-touches
-description: Install, enable, switch, preview, or uninstall AGY Seasonal Touches — 12 four-season Canvas 2D composer effects (Spring/Summer/Autumn/Winter) for Google Antigravity. Use when the user asks to enable seasonal composer effects, switch season presets (sakura, rain, dandelion, starry night, tide, firefly, maple, ginkgo, sky lantern, snow, fireworks, fairy lights), start the background watcher, or remove seasonal effects.
+description: >-
+  Install, enable, switch, preview, uninstall, or design new presets for AGY
+  Seasonal Touches — 12 four-season Canvas 2D composer effects for Google
+  Antigravity. Use when the user asks to enable/switch/remove seasonal effects,
+  or when designing, refining, or reviewing new composer/card Canvas 2D
+  ambient effects, holiday easter eggs, or micro-interaction aesthetics.
 ---
 
 # AGY Seasonal Touches
@@ -46,3 +51,7 @@ Resolve the directory containing `inject.js` relative to this `SKILL.md` (two le
 ## Prerequisite Note
 
 CDP injection requires Antigravity to be launched with a remote debugging port (creating `DevToolsActivePort`, e.g., `--remote-debugging-port=9222`). If `inject.js` reports `DevToolsActivePort` not found, guide the user to restart Antigravity with `--remote-debugging-port=9222` or pass `--port=<port>` explicitly. Never modify Antigravity binaries or shortcuts without asking the user first.
+
+## Designing New Effects & Aesthetic Standards
+
+Before designing or refining any composer/card Canvas 2D effect, read [references/design-playbook.md](./references/design-playbook.md) to follow the verified aesthetic principles, interaction model, anti-pattern blacklist, and Antigravity engineering pitfalls.
