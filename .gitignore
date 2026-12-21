@@ -1,0 +1,5 @@
+.daemon.pid
+.DS_Store
+Thumbs.db
+*.log
+node_modules/

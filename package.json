@@ -1,0 +1,28 @@
+{
+  "name": "agy-seasonal-touches",
+  "version": "1.0.0",
+  "description": "Four-season procedural Canvas 2D composer effects for Google Antigravity — 12 handcrafted presets across Spring, Summer, Autumn, and Winter.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/L-yifan/agy-seasonal-touches.git"
+  },
+  "keywords": [
+    "antigravity",
+    "agy",
+    "plugin",
+    "canvas2d",
+    "seasonal",
+    "ui-effects"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "inject": "node inject.js",
+    "daemon": "node inject.js --daemon",
+    "watch": "node inject.js --watch",
+    "status": "node inject.js --status",
+    "remove": "node remove.js"
+  }
+}
