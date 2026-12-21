@@ -120,7 +120,7 @@
         position: absolute;
         top: -36px;
         right: 6px;
-        z-index: 6;
+        z-index: 3;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -601,8 +601,42 @@
       });
       topWrap.appendChild(pill);
 
-      // Hover reveal tracking: ONLY reveals when pointer hovers over the top edge / effect zone above composer
-      // (never disturbs while typing or moving inside the input card itself)
+      // Check whether another interactive UI / popup card (e.g. ask_question card, submit button) occupies the button spot
+      function isPillSpotBlocked(r) {
+        const bx = r.right - 20;
+        const by = r.top - 22;
+        if (bx < 0 || by < 0 || bx > window.innerWidth || by > window.innerHeight) return true;
+        const stack = document.elementsFromPoint ? document.elementsFromPoint(bx, by) : [];
+        for (const el of stack) {
+          if (!el || el === document.body || el === document.documentElement) break;
+          if (el === pill || pill.contains(el) || el === topWrap || topWrap.contains(el)) continue;
+          if (el.closest?.('[data-testid="holiday-snow-overlay"]')) continue;
+          const cs = window.getComputedStyle(el);
+          if (cs.pointerEvents === 'none') continue;
+          // Stop checking once we hit the conversation scroll background / main container
+          const bg = cs.backgroundColor;
+          const hasOpaqueBg = bg && bg !== 'transparent' && !/^rgba?\([^,]+,[^,]+,[^,]+,\s*0\)/.test(bg);
+          const isInteractive =
+            el.tagName === 'BUTTON' ||
+            el.tagName === 'A' ||
+            el.tagName === 'INPUT' ||
+            el.getAttribute?.('role') === 'button' ||
+            el.getAttribute?.('role') === 'dialog' ||
+            cs.cursor === 'pointer';
+          if (isInteractive) return true;
+          // If it's a floating card/panel sitting tightly above the composer (smaller than viewport width & height)
+          if (hasOpaqueBg) {
+            const er = el.getBoundingClientRect();
+            if (er.width < window.innerWidth * 0.92 && er.height < window.innerHeight * 0.72) {
+              return true;
+            }
+          }
+          break;
+        }
+        return false;
+      }
+
+      // Hover reveal tracking: ONLY reveals in a tight top-right corner zone AND when no popup UI covers that spot
       let hoverRaf = 0;
       let px = -1;
       let py = -1;
@@ -614,15 +648,17 @@
           hoverRaf = window.requestAnimationFrame(() => {
             hoverRaf = 0;
             const r = cardEl.getBoundingClientRect();
-            const inTopZone =
+            const inCornerZone =
               r.width > 0 &&
-              px >= r.left - 16 &&
-              px <= r.right + 16 &&
-              py >= r.top - 96 &&
-              py <= r.top + 8;
+              px >= r.right - 84 &&
+              px <= r.right + 12 &&
+              py >= r.top - 48 &&
+              py <= r.top + 6;
+            const blocked = inCornerZone ? isPillSpotBlocked(r) : false;
+            const show = inCornerZone && !blocked;
             const entry = cards.get(cardEl);
-            if (entry) entry.hoveringTop = inTopZone;
-            pill.classList.toggle('agy-st-visible', inTopZone || !!activePopover);
+            if (entry) entry.hoveringTop = show;
+            pill.classList.toggle('agy-st-visible', show || !!activePopover);
           });
         }
       };

@@ -953,46 +953,6 @@
     ctx.fill();
   }
 
-  function drawGeometricSnowflake(ctx, x, y, r, rot, alpha, rgb) {
-    if (alpha < 0.02 || r < 2) return;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.strokeStyle = `rgba(${rgb},${alpha})`;
-    ctx.lineWidth = 0.65;
-    ctx.lineCap = 'round';
-    // 6-fold geometric ice crystal arms with crisp 60-degree side barbs
-    for (let i = 0; i < 6; i++) {
-      ctx.rotate(Math.PI / 3);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -r);
-      // Outer barb
-      ctx.moveTo(0, -r * 0.62);
-      ctx.lineTo(r * 0.24, -r * 0.82);
-      ctx.moveTo(0, -r * 0.62);
-      ctx.lineTo(-r * 0.24, -r * 0.82);
-      // Inner barb
-      ctx.moveTo(0, -r * 0.34);
-      ctx.lineTo(r * 0.18, -r * 0.48);
-      ctx.moveTo(0, -r * 0.34);
-      ctx.lineTo(-r * 0.18, -r * 0.48);
-      ctx.stroke();
-    }
-    // Crisp central micro-hexagon
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3;
-      const hx = Math.cos(a) * r * 0.2;
-      const hy = Math.sin(a) * r * 0.2;
-      if (i === 0) ctx.moveTo(hx, hy);
-      else ctx.lineTo(hx, hy);
-    }
-    ctx.closePath();
-    ctx.stroke();
-    ctx.restore();
-  }
-
   function drawFireworksCorner(ctx, seed, span, fullSpan, grow, pal) {
     // Minimalist drooping willow-firework hairline filaments peeking softly near the corner
     const scaleU = fullSpan / 175;
@@ -1462,17 +1422,6 @@
     ctx.quadraticCurveTo(-size * 0.15, size * 0.1, 0, size * 0.85);
     ctx.closePath();
     ctx.fill();
-  }
-
-  function drawOsmanthusFlower(ctx, size) {
-    for (let i = 0; i < 4; i++) {
-      ctx.save();
-      ctx.rotate((i * Math.PI) / 2);
-      ctx.beginPath();
-      ctx.ellipse(0, -size * 0.65, size * 0.42, size * 0.62, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
   }
 
   function drawDandelionSeed(ctx, size, alpha) {
