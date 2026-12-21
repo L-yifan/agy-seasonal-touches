@@ -45,19 +45,69 @@
     }
   }
 
+  function parseColorLum(str) {
+    if (!str || str === 'transparent') return null;
+    // Standard rgb(...) / rgba(...)
+    const mRgb = str.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?/i);
+    if (mRgb) {
+      if (mRgb[4] !== undefined && Number(mRgb[4]) < 0.05) return null;
+      return (0.299 * +mRgb[1] + 0.587 * +mRgb[2] + 0.114 * +mRgb[3]) / 255;
+    }
+    // Modern CSS color(srgb r g b / a)
+    const mSrgb = str.match(/color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?/i);
+    if (mSrgb) {
+      if (mSrgb[4] !== undefined && Number(mSrgb[4]) < 0.05) return null;
+      return 0.299 * +mSrgb[1] + 0.587 * +mSrgb[2] + 0.114 * +mSrgb[3];
+    }
+    return null;
+  }
+
   function detectThemeMode(cardEl) {
     const html = document.documentElement;
-    if (html.classList.contains('light') || html.dataset.theme === 'light') return 'light';
-    if (html.classList.contains('dark') || html.dataset.theme === 'dark') return 'dark';
-    const target = cardEl || document.body;
-    if (target) {
-      const bg = window.getComputedStyle(target).backgroundColor;
-      const m = bg && bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-      if (m) {
-        const lum = (0.299 * +m[1] + 0.587 * +m[2] + 0.114 * +m[3]) / 255;
-        return lum > 0.55 ? 'light' : 'dark';
+    const body = document.body;
+
+    // 1. Explicit class & dataset signals on <html> and <body> (native Antigravity, Obsidian Prism, preview.html)
+    for (const el of [html, body]) {
+      if (!el) continue;
+      const cls = el.classList;
+      const ds = el.dataset || {};
+      if (
+        cls.contains('light') ||
+        cls.contains('theme-light') ||
+        cls.contains('light-theme') ||
+        cls.contains('vscode-light') ||
+        ds.theme === 'light' ||
+        ds.agCsTheme === 'light'
+      ) {
+        return 'light';
+      }
+      if (
+        cls.contains('dark') ||
+        cls.contains('theme-dark') ||
+        cls.contains('dark-theme') ||
+        cls.contains('vscode-dark') ||
+        ds.theme === 'dark' ||
+        ds.agCsTheme === 'dark'
+      ) {
+        return 'dark';
       }
     }
+
+    // 2. CSS color-scheme
+    for (const el of [html, body]) {
+      if (!el) continue;
+      const cs = (window.getComputedStyle(el).colorScheme || '').trim();
+      if (cs === 'light') return 'light';
+      if (cs === 'dark') return 'dark';
+    }
+
+    // 3. Computed background luminance (supports both rgb/rgba and color(srgb ...))
+    for (const el of [cardEl, body, html]) {
+      if (!el) continue;
+      const lum = parseColorLum(window.getComputedStyle(el).backgroundColor);
+      if (lum !== null) return lum > 0.55 ? 'light' : 'dark';
+    }
+
     return window.matchMedia?.('(prefers-color-scheme: light)')?.matches ? 'light' : 'dark';
   }
 
@@ -673,11 +723,17 @@
         entry.ctl.refreshTheme();
         syncCard(entry);
       }
+      if (activePopover) {
+        const firstCard = cards.keys().next().value || null;
+        activePopover.classList.toggle('agy-st-light', detectThemeMode(firstCard) === 'light');
+      }
     });
-    themeObs.observe(document.documentElement, {
+    const themeObsOpts = {
       attributes: true,
-      attributeFilter: ['class', 'data-theme', 'style'],
-    });
+      attributeFilter: ['class', 'data-theme', 'data-ag-cs-theme', 'style'],
+    };
+    themeObs.observe(document.documentElement, themeObsOpts);
+    if (document.body) themeObs.observe(document.body, themeObsOpts);
 
     scanCards();
 
