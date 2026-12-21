@@ -48,12 +48,12 @@
 ### 方式一：离线预览 12 套效果（无需任何环境）
 直接用浏览器打开仓库根目录的 `preview.html`，即可在 1:1 仿真输入框中自由切换 12 套预设、深/浅主题并测试打字与发送爆发效果。
 
-### 方式二：作为 Antigravity 插件安装（推荐，零命令日常使用）
+### 方式二：作为 Antigravity 插件安装（推荐，开箱即用 · 零命令无感生效）
 1. 将本仓库克隆或下载到 Antigravity 的全局插件目录：
    - **Windows**: `%USERPROFILE%\.gemini\config\plugins\agy-seasonal-touches`
    - **macOS / Linux**: `~/.gemini/config/plugins/agy-seasonal-touches`
-2. 在 Antigravity 中直接对 Agent 说：**「帮我开启四季彩蛋」** 或 **「把四季彩蛋切到跨年烟火」**，内置 Skill (`skills/seasonal-touches/SKILL.md`) 会自动为你注入并启动守护。
-   > 若希望关闭当前会话或重启 Antigravity 后仍跨会话常驻（避免 Agent 命令沙箱回收子进程），建议在自己的系统终端（PowerShell / Terminal）执行一次 `node <插件目录>/inject.js --daemon`。
+2. 重启或在 Antigravity 插件管理器中启用 `agy-seasonal-touches`。内置零依赖 MCP 守护服务（`mcp_config.json` -> `mcp-server.js`）会随 Antigravity 自动启动并静默挂载四季彩蛋，关闭或禁用插件时自动退出，**全程无需打开终端敲任何命令**。
+3. 平时直接将鼠标移到输入框顶边上方点击星芒按钮切换，也可以直接在聊天里对 Agent 说 **「把四季彩蛋切到跨年烟火」**。
 
 ### 方式三：命令行直接运行（Node.js 22+，零依赖）
 ```bash
@@ -82,13 +82,15 @@ node remove.js
 ```text
 agy-seasonal-touches/
 ├── plugin.json                        # Antigravity 插件清单
+├── mcp_config.json                    # 插件自动托管的 MCP 守护配置
+├── mcp-server.js                      # 零依赖 MCP Server + 无感自动守护
 ├── assets/logo.svg                    # 插件图标
-├── skills/seasonal-touches/SKILL.md   # 内置 Agent Skill
+├── skills/seasonal-touches/SKILL.md   # 内置 Agent Skill 与设计规范
 ├── src/
 │   ├── seasonal-engine.js             # 12 套纯原生 Canvas 2D 渲染引擎
 │   └── agy-adapter.js                 # DOM 挂载、官方冬雪避让、悬浮按钮与 4×3 面板
 ├── preview.html                       # 1:1 离线交互预览工作台
-├── inject.js                          # 零依赖 CDP 注入器与后台守护
+├── inject.js                          # 零依赖 CDP 注入器与独立 CLI 守护
 ├── remove.js                          # 一键停止守护与无痕卸载器
 ├── package.json
 └── LICENSE                            # MIT

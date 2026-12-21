@@ -16,26 +16,36 @@ Zero-dependency procedural Canvas 2D composer effects for Google Antigravity wit
 
 Resolve the directory containing `inject.js` relative to this `SKILL.md` (two levels up: `../..`).
 
-## Common Operations
+## Automatic Zero-Command Operation (Preferred)
 
-1. **Enable with background auto-reinject daemon (recommended)**:
-   ```bash
-   node <plugin-root>/inject.js --daemon
-   ```
-   To start with a specific preset immediately:
-   ```bash
-   node <plugin-root>/inject.js --daemon --preset=<preset-id>
-   ```
-   **Agent verification rule**: Immediately after running `--daemon`, verify with `node <plugin-root>/inject.js --status`. Some agent command runners (notably Windows Job Objects) terminate detached child processes as soon as a short-lived shell command exits. If `--status` reports `[STOPPED]`, run `node <plugin-root>/inject.js --watch` as a long-running background/daemon task (`IsDaemon: true`) for the current session, and tell the user they can run `node <plugin-root>/inject.js --daemon` once in their own system terminal for cross-session persistence.
-2. **One-shot inject (no background process)**:
+When the plugin is enabled, Antigravity automatically launches the bundled zero-dependency MCP server (`mcp_config.json` -> `mcp-server.js`). It silently injects and watches all Antigravity windows with no manual CLI commands, and exits automatically when Antigravity closes or the plugin is disabled.
+
+Prefer the MCP tools exposed by `agy-seasonal-touches_watcher` whenever available:
+- `set_seasonal_preset`: Switch to any of the 12 presets, `"auto"` (by month), or `"off"`.
+- `get_seasonal_status`: Inspect mount status, active preset, and watcher state.
+- `remove_seasonal_touches`: Pause the watcher and cleanly uninstall effects from all windows (restoring official winter snow).
+
+## CLI Fallback Operations
+
+Only needed if the MCP server is not yet loaded in the current session or for standalone CLI usage:
+
+1. **One-shot inject**:
    ```bash
    node <plugin-root>/inject.js
    ```
-3. **Check daemon status**:
+   Or with a specific preset:
+   ```bash
+   node <plugin-root>/inject.js --preset=<preset-id>
+   ```
+2. **Standalone background daemon (when running outside Antigravity MCP)**:
+   ```bash
+   node <plugin-root>/inject.js --daemon
+   ```
+3. **Check standalone daemon status**:
    ```bash
    node <plugin-root>/inject.js --status
    ```
-4. **Cleanly stop daemon and uninstall from all Antigravity windows**:
+4. **Cleanly stop standalone daemon and uninstall**:
    ```bash
    node <plugin-root>/remove.js
    ```
