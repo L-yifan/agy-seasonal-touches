@@ -52,7 +52,8 @@
 1. 将本仓库克隆或下载到 Antigravity 的全局插件目录：
    - **Windows**: `%USERPROFILE%\.gemini\config\plugins\agy-seasonal-touches`
    - **macOS / Linux**: `~/.gemini/config/plugins/agy-seasonal-touches`
-2. 在 Antigravity 中直接对 Agent 说：**「帮我开启四季彩蛋」** 或 **「把四季彩蛋切到跨年烟火」**，内置 Skill (`skills/seasonal-touches/SKILL.md`) 会自动为你拉起后台静默守护进程。
+2. 在 Antigravity 中直接对 Agent 说：**「帮我开启四季彩蛋」** 或 **「把四季彩蛋切到跨年烟火」**，内置 Skill (`skills/seasonal-touches/SKILL.md`) 会自动为你注入并启动守护。
+   > 若希望关闭当前会话或重启 Antigravity 后仍跨会话常驻（避免 Agent 命令沙箱回收子进程），建议在自己的系统终端（PowerShell / Terminal）执行一次 `node <插件目录>/inject.js --daemon`。
 
 ### 方式三：命令行直接运行（Node.js 22+，零依赖）
 ```bash

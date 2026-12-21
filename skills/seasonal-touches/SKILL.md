@@ -26,6 +26,7 @@ Resolve the directory containing `inject.js` relative to this `SKILL.md` (two le
    ```bash
    node <plugin-root>/inject.js --daemon --preset=<preset-id>
    ```
+   **Agent verification rule**: Immediately after running `--daemon`, verify with `node <plugin-root>/inject.js --status`. Some agent command runners (notably Windows Job Objects) terminate detached child processes as soon as a short-lived shell command exits. If `--status` reports `[STOPPED]`, run `node <plugin-root>/inject.js --watch` as a long-running background/daemon task (`IsDaemon: true`) for the current session, and tell the user they can run `node <plugin-root>/inject.js --daemon` once in their own system terminal for cross-session persistence.
 2. **One-shot inject (no background process)**:
    ```bash
    node <plugin-root>/inject.js
