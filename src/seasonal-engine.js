@@ -341,20 +341,6 @@
         rimRgb: '198,148,34', rimAlpha: 0.42,
       },
     },
-    'autumn-reed': {
-      dark: {
-        hazeRgb: '226,196,148', hazeA0: 0.12, hazeA1: 0.045,
-        speckRgb: '246,232,206', speckScale: 0.92,
-        accentRgb: '224,198,154', accentScale: 0.9,
-        rimRgb: '234,208,166', rimAlpha: 0.38,
-      },
-      light: {
-        hazeRgb: '176,140,86', hazeA0: 0.12, hazeA1: 0.048,
-        speckRgb: '158,124,72', speckScale: 0.85,
-        accentRgb: '148,116,68', accentScale: 0.92,
-        rimRgb: '172,138,84', rimAlpha: 0.4,
-      },
-    },
     'autumn-lantern': {
       dark: {
         hazeRgb: '252,172,88', hazeA0: 0.14, hazeA1: 0.052,
@@ -367,20 +353,6 @@
         speckRgb: '198,112,28', speckScale: 0.86,
         accentRgb: '188,104,26', accentScale: 0.92,
         rimRgb: '208,122,36', rimAlpha: 0.4,
-      },
-    },
-    'autumn-dew': {
-      dark: {
-        hazeRgb: '182,216,214', hazeA0: 0.13, hazeA1: 0.05,
-        speckRgb: '228,244,242', speckScale: 0.95,
-        accentRgb: '198,228,224', accentScale: 0.92,
-        rimRgb: '212,238,236', rimAlpha: 0.4,
-      },
-      light: {
-        hazeRgb: '92,148,148', hazeA0: 0.12, hazeA1: 0.048,
-        speckRgb: '72,128,130', speckScale: 0.85,
-        accentRgb: '78,134,136', accentScale: 0.92,
-        rimRgb: '96,150,152', rimAlpha: 0.4,
       },
     },
   };
@@ -1481,7 +1453,7 @@
       if (n <= 24) return;
       for (let i = 0; i < n; i++) driftH[i] *= retainRatio;
       pathDirty = true;
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < count && puffs.length < 120; i++) {
         const idx = 12 + Math.floor(rnd() * (n - 24));
         puffs.push({
           x: ledge.x + idx,
@@ -2122,15 +2094,17 @@
     }
 
     function spawnImpact(x, y, splashCount, boost = 1) {
-      ripples.push({
-        x,
-        y,
-        r: 1.0,
-        maxR: (heavy ? 8.0 : 5.8) * boost,
-        life: 0,
-        max: 0.38 + rnd() * 0.16,
-      });
-      for (let i = 0; i < splashCount; i++) {
+      if (ripples.length < 40) {
+        ripples.push({
+          x,
+          y,
+          r: 1.0,
+          maxR: (heavy ? 8.0 : 5.8) * boost,
+          life: 0,
+          max: 0.38 + rnd() * 0.16,
+        });
+      }
+      for (let i = 0; i < splashCount && splashes.length < 100; i++) {
         splashes.push({
           x,
           y,
@@ -2753,7 +2727,7 @@
         const n = cornerY.length;
         if (n <= 48) return;
         const count = 10;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < count && bursts.length < 40; i++) {
           // Evenly staggered across the composer width so bursts never clump into a muddy blob
           const lx = Math.round(24 + ((i + 0.2 + rnd() * 0.6) / count) * (n - 48));
           const sx = ledge.x + lx;
@@ -3140,7 +3114,7 @@
     let nextMeteorIn = 1.6;
 
     function spawnMeteor(fast = false) {
-      if (W <= 60) return;
+      if (W <= 60 || meteors.length >= 12) return;
       const startX = W * (0.28 + rnd() * 0.66);
       const startY = 6 + rnd() * 34;
       const spd = (fast ? 260 : 190) + rnd() * 110;
@@ -3325,7 +3299,7 @@
 
     function launchRocket(targetU, mini = false, colorIdx = -1) {
       const n = cornerY.length;
-      if (n <= 72) return;
+      if (n <= 72 || rockets.length >= 10) return;
       const u = typeof targetU === 'number' ? clamp01(targetU) : 0.14 + rnd() * 0.72;
       const lx = Math.round(32 + u * (n - 64));
       const startX = ledge.x + lx;
@@ -3351,9 +3325,9 @@
     function burstAt(x, y, mini, colorIdx) {
       const count = mini ? 10 : 20;
       const baseSpeed = mini ? 26 + rnd() * 12 : 42 + rnd() * 18;
-      flashes.push({ x, colorIdx, life: 0, max: mini ? 0.65 : 1.05 });
+      if (flashes.length < 16) flashes.push({ x, colorIdx, life: 0, max: mini ? 0.65 : 1.05 });
 
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < count && sparks.length < 160; i++) {
         const ang = (i / count) * Math.PI * 2 + (rnd() - 0.5) * 0.22;
         const spd = baseSpeed * (0.68 + rnd() * 0.42);
         sparks.push({
@@ -3391,7 +3365,7 @@
       triggerSend() {
         // Graceful staggered trio of champagne-gold, ice-blue, and rose-gold fireworks
         const positions = [0.22 + rnd() * 0.14, 0.46 + rnd() * 0.12, 0.70 + rnd() * 0.14];
-        for (let i = 0; i < positions.length; i++) {
+        for (let i = 0; i < positions.length && queued.length < 9; i++) {
           queued.push({ delay: i * 0.15, u: positions[i], mini: false, colorIdx: i });
         }
       },
@@ -3877,7 +3851,7 @@
       triggerSend() {
         const n = cornerY.length;
         if (n <= 56) return;
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 4 && bursts.length < 24; i++) {
           const lx = 32 + Math.floor(((i + 0.3 + rnd() * 0.4) / 4) * (n - 64));
           bursts.push({
             x: ledge.x + lx,
@@ -4036,9 +4010,9 @@
     let topRaf = 0;
     let topLastT = 0;
     let topLastFrameT = 0;
-    let topPresence = targetGrow;
     let lastTextLen = getTextLength();
     let lastTypeBurstAt = 0;
+    let loopErrorLogged = false;
 
     function parseRadius(cs, prop) {
       const v = Number.parseFloat(cs[prop]);
@@ -4078,12 +4052,16 @@
       const diff = targetGrow - curGrow;
       if (Math.abs(diff) > 0.003) {
         curGrow += diff * Math.min(1, dt * (diff > 0 ? 1.1 : 3.4));
-        drawCorner();
+        try { drawCorner(); } catch (err) {
+          if (!loopErrorLogged) { loopErrorLogged = true; console.warn('[AGY Seasonal Touches] corner draw error:', err); }
+        }
         cornerRaf = window.requestAnimationFrame(tickCorner);
       } else {
         if (curGrow !== targetGrow) {
           curGrow = targetGrow;
-          drawCorner();
+          try { drawCorner(); } catch (err) {
+            if (!loopErrorLogged) { loopErrorLogged = true; console.warn('[AGY Seasonal Touches] corner draw error:', err); }
+          }
         }
         cornerLastT = 0;
       }
@@ -4119,7 +4097,11 @@
         topLastFrameT = t;
         // Keep top-layer ambient atmosphere alive at full presence (matching official snow);
         // only the corner underlay fades out as text length grows (0 -> 24).
-        if (topCtx) topEngine.stepAndDraw(topCtx, t / 1000, dt, cachedThemeMode, 1);
+        if (topCtx) {
+          try { topEngine.stepAndDraw(topCtx, t / 1000, dt, cachedThemeMode, 1); } catch (err) {
+            if (!loopErrorLogged) { loopErrorLogged = true; console.warn('[AGY Seasonal Touches] top draw error:', err); }
+          }
+        }
       }
       topRaf = window.requestAnimationFrame(tickTop);
     }
@@ -4220,7 +4202,7 @@
         if (!reducedMotion && !isSuppressed) topEngine.triggerSend();
       },
       triggerTypeBurst() {
-        if (!reducedMotion && !isSuppressed) topEngine.triggerType(topPresence);
+        if (!reducedMotion && !isSuppressed) topEngine.triggerType();
       },
       setPreset(nextPresetId) {
         if (nextPresetId === currentPreset) return;
