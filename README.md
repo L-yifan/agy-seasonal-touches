@@ -7,6 +7,15 @@
   <strong>纯原生 Canvas 2D · 零第三方依赖 · 跨重启记住选择 · 开箱即用无感守护</strong>
 </p>
 
+<p align="center">
+  <img src="./assets/readme/demo.webp" width="100%"
+       alt="AGY Seasonal Touches live Canvas 2D animation preview showing Spring Sakura, Summer Firefly, Autumn Lantern, and Winter Fireworks">
+</p>
+
+<p align="center">
+  <a href="https://l-yifan.github.io/agy-seasonal-touches/preview.html"><strong>🌐 在线交互预览（12 套预设 · 深/浅主题 · 打字与发送爆发） →</strong></a>
+</p>
+
 ---
 
 ## 快速开始
@@ -31,13 +40,18 @@ git clone https://github.com/L-yifan/agy-seasonal-touches.git ~/.gemini/config/p
 - **对话切换**：直接对 Agent 说「把四季彩蛋切到跨年烟火」。
 - **记忆偏好**：无论从面板还是对话切换，选择都会原子写入本地状态文件，**重启 Antigravity（即使本地端口变化）仍保持你的选择**，并同步到所有已打开窗口。
 
-### 3. 离线预览
+### 3. 在线 / 离线预览
 
-直接用浏览器打开 [`preview.html`](./preview.html)，即可在 1:1 仿真输入框中对比 12 套预设与深/浅主题，并体验打字与发送爆发效果。
+直接打开 **[在线交互工作台](https://l-yifan.github.io/agy-seasonal-touches/preview.html)**（由 GitHub Pages 托管），或在本地用浏览器打开 [`preview.html`](./preview.html)，即可在 1:1 仿真输入框中对比 12 套预设与深/浅主题，并体验打字与发送爆发效果。
 
 ---
 
 ## 12 套预设（4 季 × 3 套）
+
+<p align="center">
+  <img src="./assets/readme/presets.webp" width="100%"
+       alt="All 12 AGY Seasonal Touches presets rendered in dark mode across Spring, Summer, Autumn, and Winter">
+</p>
 
 | 季节 | 预设 | ID | 视觉与交互亮点 |
 | :--- | :--- | :--- | :--- |
