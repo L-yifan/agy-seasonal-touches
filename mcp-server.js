@@ -10,45 +10,88 @@
 
 const readline = require('readline');
 const {
+  PRESET_IDS,
+  readPersistedState,
+  writePersistedState,
+  buildPayload,
   resolveDevToolsPort,
   listTargetPages,
   cdpEval,
   injectOnce,
 } = require('./inject.js');
 
-const PRESET_IDS = [
-  'spring-sakura',
-  'spring-rain',
-  'spring-dandelion',
-  'summer-meteor',
-  'summer-tide',
-  'summer-firefly',
-  'autumn-maple',
-  'autumn-ginkgo',
-  'autumn-lantern',
-  'winter-snow',
-  'winter-fireworks',
-  'winter-lights',
-];
+const FAST_WATCH_MS = 1500;
+const IDLE_WATCH_MS = 6000;
 
 let watchPaused = false;
 let watchTimer = null;
+let watchStarted = false;
+let watchInFlight = false;
+let watchIntervalMs = FAST_WATCH_MS;
+let knownPageIds = new Set();
+
+function scheduleNextWatch(delayMs = watchIntervalMs) {
+  if (!watchStarted) return;
+  if (watchTimer) {
+    clearTimeout(watchTimer);
+    watchTimer = null;
+  }
+  watchTimer = setTimeout(() => {
+    watchTimer = null;
+    tickWatch();
+  }, delayMs);
+  if (watchTimer.unref) watchTimer.unref();
+}
+
+function resetWatchBackoff() {
+  watchIntervalMs = FAST_WATCH_MS;
+  if (watchStarted && !watchInFlight) {
+    scheduleNextWatch(FAST_WATCH_MS);
+  }
+}
 
 async function tickWatch() {
-  if (watchPaused) return;
+  if (watchPaused) {
+    scheduleNextWatch(watchIntervalMs);
+    return;
+  }
+  if (watchInFlight) return;
+  watchInFlight = true;
   try {
-    await injectOnce({}, { skipIfMounted: true, quiet: true });
+    const res = await injectOnce({}, { skipIfMounted: true, syncExisting: true, quiet: true });
+    const pages = Array.isArray(res?.pages) ? res.pages : [];
+    const currentPageIds = new Set(pages.map((p) => p.webSocketDebuggerUrl));
+    let hasNewWindow = false;
+    for (const id of currentPageIds) {
+      if (!knownPageIds.has(id)) {
+        hasNewWindow = true;
+        break;
+      }
+    }
+    knownPageIds = currentPageIds;
+
+    const allHealthy =
+      Boolean(res?.port) &&
+      res.totalPages > 0 &&
+      res.errors === 0 &&
+      res.unmountedCount === 0 &&
+      res.mountedCount === res.totalPages;
+
+    watchIntervalMs = (hasNewWindow || !allHealthy || res.injected > 0) ? FAST_WATCH_MS : IDLE_WATCH_MS;
   } catch {
-    // Silent background retry
+    // Silent background retry at fast interval
+    watchIntervalMs = FAST_WATCH_MS;
+  } finally {
+    watchInFlight = false;
+    scheduleNextWatch(watchIntervalMs);
   }
 }
 
 function startAutoWatch() {
-  if (watchTimer) return;
-  // Initial injection shortly after startup, then light 5s poll for new/reloaded windows
-  setTimeout(() => { tickWatch(); }, 400);
-  watchTimer = setInterval(() => { tickWatch(); }, 5000);
-  if (watchTimer.unref) watchTimer.unref();
+  if (watchStarted) return;
+  watchStarted = true;
+  // Initial injection shortly after startup, then adaptive poll (1500ms active -> 6000ms idle)
+  scheduleNextWatch(400);
 }
 
 async function getSeasonalStatus() {
@@ -83,18 +126,10 @@ async function getSeasonalStatus() {
       windows.push({ title: page.title || page.url, mounted: false, state: null });
     }
   }
-  return { ok: true, port, watchPaused, windows };
+  return { ok: true, port, watchPaused, persistedState: readPersistedState(), windows };
 }
 
 async function setSeasonalPreset(preset) {
-  watchPaused = false;
-  const port = resolveDevToolsPort();
-  if (!port) {
-    return { ok: false, message: 'DevToolsActivePort not found.' };
-  }
-  // Ensure mounted first
-  await injectOnce({}, { skipIfMounted: true, quiet: true });
-  const pages = await listTargetPages(port);
   let statePatch;
   if (preset === 'auto') {
     statePatch = { enabled: true, mode: 'auto' };
@@ -105,20 +140,40 @@ async function setSeasonalPreset(preset) {
   } else {
     return { ok: false, message: `Unknown preset: ${preset}. Valid: ${PRESET_IDS.join(', ')}, auto, off.` };
   }
-  const expr = `(() => {
+  watchPaused = false;
+  const savedState = writePersistedState(statePatch);
+  const port = resolveDevToolsPort();
+  if (!port) {
+    resetWatchBackoff();
+    return { ok: true, updatedWindows: 0, persistedState: savedState, message: 'Preference saved; DevToolsActivePort not found.' };
+  }
+  let pages = [];
+  try {
+    pages = await listTargetPages(port);
+  } catch (err) {
+    resetWatchBackoff();
+    return { ok: false, updatedWindows: 0, persistedState: savedState, message: `Cannot reach CDP port ${port}: ${err.message}` };
+  }
+  const applyExpr = `(() => {
     const ctl = window.__agySeasonalTouchesController;
     if (!ctl) return null;
-    ctl.setState(${JSON.stringify(statePatch)});
+    ctl.setState(${JSON.stringify(savedState)});
     return ctl.getState();
   })()`;
+  let payload = null;
   const results = [];
   for (const page of pages) {
     try {
-      const st = await cdpEval(page.webSocketDebuggerUrl, expr);
+      let st = await cdpEval(page.webSocketDebuggerUrl, applyExpr);
+      if (!st) {
+        if (payload === null) payload = buildPayload(null, savedState);
+        st = await cdpEval(page.webSocketDebuggerUrl, payload);
+      }
       if (st) results.push({ title: page.title || page.url, state: st });
     } catch {}
   }
-  return { ok: results.length > 0, updatedWindows: results.length, results };
+  resetWatchBackoff();
+  return { ok: results.length > 0, updatedWindows: results.length, persistedState: savedState, results };
 }
 
 async function removeSeasonalTouches() {
@@ -187,10 +242,18 @@ const TOOLS = [
 ];
 
 function writeMessage(msg) {
+  if (process.stdout.destroyed || !process.stdout.writable) return;
   process.stdout.write(`${JSON.stringify(msg)}\n`);
 }
 
 async function handleRequest(req) {
+  if (!req || typeof req !== 'object' || Array.isArray(req)) {
+    return writeMessage({
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32600, message: 'Invalid Request' },
+    });
+  }
   const { id, method, params } = req;
 
   if (method === 'initialize') {
@@ -275,18 +338,28 @@ const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity 
 rl.on('line', (line) => {
   const trimmed = line.trim();
   if (!trimmed) return;
+  let msg;
   try {
-    const msg = JSON.parse(trimmed);
-    handleRequest(msg).catch(() => {});
+    msg = JSON.parse(trimmed);
   } catch {
-    // Ignore malformed lines
+    // Ignore malformed JSON lines
+    return;
   }
+  Promise.resolve(handleRequest(msg)).catch((err) => {
+    try {
+      process.stderr.write(`[agy-seasonal-touches] Request error: ${err?.message || err}\n`);
+    } catch {}
+  });
 });
 
 const shutdown = () => {
-  if (watchTimer) clearInterval(watchTimer);
+  watchStarted = false;
+  if (watchTimer) clearTimeout(watchTimer);
   process.exit(0);
 };
+process.stdout.on('error', (err) => {
+  if (err?.code === 'EPIPE') shutdown();
+});
 process.stdin.on('end', shutdown);
 process.stdin.on('close', shutdown);
 process.on('SIGINT', shutdown);

@@ -21,23 +21,37 @@
     { key: 'winter', label: '冬' },
   ];
 
-  function loadState() {
-    const fallback = { enabled: true, mode: 'auto', presetId: 'spring-sakura' };
+  function normalizeState(parsed, fallback) {
+    const base = fallback || { enabled: true, mode: 'auto', presetId: 'spring-sakura', updatedAt: 0 };
+    const src = parsed && typeof parsed === 'object' ? parsed : {};
+    return {
+      enabled: src.enabled !== false,
+      mode: src.mode === 'manual' ? 'manual' : 'auto',
+      presetId: typeof src.presetId === 'string' && src.presetId ? src.presetId : base.presetId,
+      updatedAt: Number.isFinite(src.updatedAt) && src.updatedAt > 0 ? src.updatedAt : 0,
+    };
+  }
+
+  function loadState(initialState) {
+    const fallback = { enabled: true, mode: 'auto', presetId: 'spring-sakura', updatedAt: 0 };
+    if (initialState && typeof initialState === 'object') {
+      const normalized = normalizeState(initialState, fallback);
+      saveState(normalized, false);
+      return normalized;
+    }
     try {
       const raw = root.localStorage?.getItem(STORAGE_KEY);
       if (!raw) return fallback;
-      const parsed = JSON.parse(raw);
-      return {
-        enabled: parsed.enabled !== false,
-        mode: parsed.mode === 'manual' ? 'manual' : 'auto',
-        presetId: typeof parsed.presetId === 'string' ? parsed.presetId : fallback.presetId,
-      };
+      return normalizeState(JSON.parse(raw), fallback);
     } catch {
       return fallback;
     }
   }
 
-  function saveState(state) {
+  function saveState(state, bumpTimestamp = true) {
+    if (bumpTimestamp) {
+      state.updatedAt = Math.max(Date.now(), (Number(state.updatedAt) || 0) + 1);
+    }
     try {
       root.localStorage?.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -331,7 +345,7 @@
     document.head.appendChild(style);
   }
 
-  function startAgySeasonalAdapter() {
+  function startAgySeasonalAdapter(initialState) {
     const Engine = root.AgySeasonalEngine;
     if (!Engine) {
       console.warn('[AGY Seasonal Touches] Engine not loaded.');
@@ -345,7 +359,7 @@
 
     injectStyles();
 
-    const state = loadState();
+    const state = loadState(initialState);
     const cards = new Map(); // cardEl -> entry
     let activePopover = null;
     let scanTimer = 0;
@@ -359,13 +373,6 @@
         return Engine.SEASON_DEFAULT_PRESET[season] || 'winter-snow';
       }
       return state.presetId;
-    }
-
-    function hasVisibleOfficialSnow(cardEl) {
-      const ov = cardEl.querySelector(OFFICIAL_SNOW_SEL);
-      if (!ov) return false;
-      const cs = window.getComputedStyle(ov);
-      return cs.display !== 'none' && ov.getAttribute('data-agy-st-masked') !== '1';
     }
 
     function setOfficialSnowMask(cardEl, mask) {
@@ -419,9 +426,16 @@
         const label = btn.getAttribute('data-agy-st-label');
         const isActive = state.enabled && effectiveId === pid;
         btn.classList.toggle('active', isActive);
-        btn.innerHTML = isActive
-          ? `<span class="agy-st-chip-dot" style="background:${SEASON_ACCENT[season]}"></span><span>${label}</span>`
-          : `<span>${label}</span>`;
+        btn.textContent = '';
+        if (isActive && SEASON_ACCENT[season]) {
+          const dot = document.createElement('span');
+          dot.className = 'agy-st-chip-dot';
+          dot.style.background = SEASON_ACCENT[season];
+          btn.appendChild(dot);
+        }
+        const textEl = document.createElement('span');
+        textEl.textContent = label || '';
+        btn.appendChild(textEl);
       }
     }
 
@@ -434,7 +448,10 @@
 
       const head = document.createElement('div');
       head.className = 'agy-st-pop-head';
-      head.innerHTML = `<span class="agy-st-pop-title">季节彩蛋</span>`;
+      const titleEl = document.createElement('span');
+      titleEl.className = 'agy-st-pop-title';
+      titleEl.textContent = '季节彩蛋';
+      head.appendChild(titleEl);
 
       const actions = document.createElement('div');
       actions.className = 'agy-st-pop-actions';
@@ -527,38 +544,60 @@
 
     function syncCard(entry) {
       const { cardEl, ctl, pill } = entry;
+      const enabled = state.enabled;
+      const mode = state.mode;
       const effectiveId = resolveEffectivePresetId();
-      const preset = Engine.getPresetById(effectiveId);
       const themeMode = detectThemeMode(cardEl);
-
-      // Update circular icon button appearance & tooltip (matches official circular frosted-glass button)
-      pill.classList.toggle('agy-st-light', themeMode === 'light');
-      pill.classList.toggle('agy-st-off', !state.enabled);
-      if (!pill.firstChild) pill.innerHTML = SPARKLE_ICON_SVG;
       const officialPresent = !!cardEl.querySelector(OFFICIAL_SNOW_SEL);
 
-      if (!state.enabled) {
-        setOfficialSnowMask(cardEl, false);
-        ctl.setSuppressed(true);
-        pill.title = '季节彩蛋（已关闭，点击开启或切换）';
-        pill.setAttribute('aria-label', pill.title);
+      const prev = entry.lastSync;
+      if (
+        prev &&
+        prev.enabled === enabled &&
+        prev.effectiveId === effectiveId &&
+        prev.themeMode === themeMode &&
+        prev.officialPresent === officialPresent &&
+        prev.mode === mode
+      ) {
         return;
       }
 
-      if (effectiveId === 'winter-snow' && officialPresent) {
+      const themeChanged = !prev || prev.themeMode !== themeMode;
+      const wasSuppressed = !prev || !prev.enabled || (prev.effectiveId === 'winter-snow' && prev.officialPresent);
+      const willSuppress = !enabled || (effectiveId === 'winter-snow' && officialPresent);
+      const maskChanged = !prev || prev.officialPresent !== officialPresent || wasSuppressed !== willSuppress;
+      entry.lastSync = { enabled, effectiveId, themeMode, officialPresent, mode };
+
+      // Update circular icon button appearance & tooltip (matches official circular frosted-glass button)
+      if (themeChanged) pill.classList.toggle('agy-st-light', themeMode === 'light');
+      if (!prev || prev.enabled !== enabled) pill.classList.toggle('agy-st-off', !enabled);
+      if (!pill.firstChild) pill.innerHTML = SPARKLE_ICON_SVG;
+
+      let title;
+      if (!enabled) {
+        if (maskChanged) setOfficialSnowMask(cardEl, false);
+        if (!prev || !wasSuppressed) ctl.setSuppressed(true);
+        if (themeChanged) ctl.refreshTheme();
+        title = '季节彩蛋（已关闭，点击开启或切换）';
+      } else if (effectiveId === 'winter-snow' && officialPresent) {
         // Avoid double snow: yield to official winter snow
-        setOfficialSnowMask(cardEl, false);
-        ctl.setSuppressed(true);
-        pill.title = `季节彩蛋 · ${state.mode === 'auto' ? '自动（官方冬雪）' : '官方冬雪'}（点击切换）`;
-        pill.setAttribute('aria-label', pill.title);
+        if (maskChanged) setOfficialSnowMask(cardEl, false);
+        if (!prev || !wasSuppressed) ctl.setSuppressed(true);
+        if (themeChanged) ctl.refreshTheme();
+        title = `季节彩蛋 · ${mode === 'auto' ? '自动（官方冬雪）' : '官方冬雪'}（点击切换）`;
       } else {
         // Showing Spring / Summer / Autumn (or custom Winter when official snow is absent)
-        setOfficialSnowMask(cardEl, officialPresent);
-        ctl.setPreset(effectiveId);
-        ctl.setSuppressed(false);
-        ctl.refreshTheme();
-        pill.title = `季节彩蛋 · ${state.mode === 'auto' ? '自动 · ' : ''}${preset.seasonLabel} · ${preset.name}（点击切换）`;
-        pill.setAttribute('aria-label', pill.title);
+        const preset = Engine.getPresetById(effectiveId);
+        if (maskChanged) setOfficialSnowMask(cardEl, officialPresent);
+        if (themeChanged) ctl.refreshTheme();
+        if (!prev || prev.effectiveId !== effectiveId) ctl.setPreset(effectiveId);
+        if (!prev || wasSuppressed) ctl.setSuppressed(false);
+        title = `季节彩蛋 · ${mode === 'auto' ? '自动 · ' : ''}${preset.seasonLabel} · ${preset.name}（点击切换）`;
+      }
+
+      if (pill.title !== title) {
+        pill.title = title;
+        pill.setAttribute('aria-label', title);
       }
     }
 
@@ -621,7 +660,7 @@
         for (const el of stack) {
           if (!el || el === document.body || el === document.documentElement) break;
           if (el === pill || pill.contains(el) || el === topWrap || topWrap.contains(el)) continue;
-          if (el.closest?.('[data-testid="holiday-snow-overlay"]')) continue;
+          if (el.closest?.(OFFICIAL_SNOW_SEL)) continue;
           const cs = window.getComputedStyle(el);
           if (cs.pointerEvents === 'none') continue;
           // Ignore ordinary chat messages inside the scrollable message list (unless a real button sits right under the pill)
@@ -655,12 +694,13 @@
       let px = -1;
       let py = -1;
       const onPointerMove = (ev) => {
-        if (ev.buttons !== 0 || document.hidden) return;
+        if (ev.buttons !== 0 || document.hidden || activePopover) return;
         px = ev.clientX;
         py = ev.clientY;
         if (!hoverRaf) {
           hoverRaf = window.requestAnimationFrame(() => {
             hoverRaf = 0;
+            if (activePopover) return;
             const r = cardEl.getBoundingClientRect();
             const inTopZone =
               r.width > 0 &&
@@ -672,7 +712,7 @@
             const show = inTopZone && !blocked;
             const entry = cards.get(cardEl);
             if (entry) entry.hoveringTop = show;
-            pill.classList.toggle('agy-st-visible', show || !!activePopover);
+            pill.classList.toggle('agy-st-visible', show);
           });
         }
       };
@@ -708,6 +748,7 @@
         cardEl,
         ctl,
         pill,
+        lastSync: null,
         cleanup() {
           if (hoverRaf) window.cancelAnimationFrame(hoverRaf);
           window.removeEventListener('pointermove', onPointerMove);
@@ -770,17 +811,17 @@
 
     const themeObs = new MutationObserver(() => {
       for (const entry of cards.values()) {
-        entry.ctl.refreshTheme();
         syncCard(entry);
       }
       if (activePopover) {
-        const firstCard = cards.keys().next().value || null;
-        activePopover.classList.toggle('agy-st-light', detectThemeMode(firstCard) === 'light');
+        const firstEntry = cards.values().next().value;
+        const popTheme = firstEntry?.lastSync?.themeMode || detectThemeMode(null);
+        activePopover.classList.toggle('agy-st-light', popTheme === 'light');
       }
     });
     const themeObsOpts = {
       attributes: true,
-      attributeFilter: ['class', 'data-theme', 'data-ag-cs-theme', 'style'],
+      attributeFilter: ['class', 'data-theme', 'data-ag-cs-theme'],
     };
     themeObs.observe(document.documentElement, themeObsOpts);
     if (document.body) themeObs.observe(document.body, themeObsOpts);
@@ -790,8 +831,12 @@
     const controller = {
       getState: () => ({ ...state, effectivePresetId: resolveEffectivePresetId(), mountedCards: cards.size }),
       setState(patch) {
-        Object.assign(state, patch || {});
-        saveState(state);
+        const incoming = patch && typeof patch === 'object' ? patch : {};
+        const hasExplicitTs = Number.isFinite(incoming.updatedAt) && incoming.updatedAt > 0;
+        const next = normalizeState({ ...state, ...incoming }, state);
+        Object.assign(state, next);
+        if (hasExplicitTs) state.updatedAt = incoming.updatedAt;
+        saveState(state, !hasExplicitTs);
         syncAllCards();
       },
       destroy() {

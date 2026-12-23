@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="380" viewBox="0 0 1200 380"
+     role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">AGY Seasonal Touches</title>
+  <desc id="hero-desc">Four-season procedural Canvas 2D composer effects for Google Antigravity, featuring 12 presets across Spring, Summer, Autumn, and Winter.</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#151822"/>
+      <stop offset="55%" stop-color="#0f121a"/>
+      <stop offset="100%" stop-color="#0b0d14"/>
+    </linearGradient>
+
+    <radialGradient id="ambient-spring" cx="12%" cy="18%" r="42%">
+      <stop offset="0%" stop-color="#f4a8c4" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#f4a8c4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ambient-winter" cx="84%" cy="22%" r="44%">
+      <stop offset="0%" stop-color="#8ec8ff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#8ec8ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ambient-autumn" cx="76%" cy="88%" r="36%">
+      <stop offset="0%" stop-color="#f2a65a" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#f2a65a" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="star-grad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f7c4d8"/>
+      <stop offset="35%" stop-color="#cfe4ff"/>
+      <stop offset="70%" stop-color="#ffe2a8"/>
+      <stop offset="100%" stop-color="#9ad4ff"/>
+    </linearGradient>
+
+    <linearGradient id="ridge-glow" x1="0" y1="0" x2="420" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f4a8c4"/>
+      <stop offset="33%" stop-color="#8ec8ff"/>
+      <stop offset="66%" stop-color="#f2a65a"/>
+      <stop offset="100%" stop-color="#cfe4ff"/>
+    </linearGradient>
+
+    <linearGradient id="card-bg" x1="0" y1="0" x2="0" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1b2030" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#12151f" stop-opacity="0.98"/>
+    </linearGradient>
+
+    <radialGradient id="corner-sakura" cx="100%" cy="0%" r="85%">
+      <stop offset="0%" stop-color="#f4a8c4" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f4a8c4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="corner-frost" cx="0%" cy="100%" r="85%">
+      <stop offset="0%" stop-color="#cfe4ff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#cfe4ff" stop-opacity="0"/>
+    </radialGradient>
+
+    <clipPath id="composer-clip">
+      <rect x="0" y="0" width="430" height="128" rx="18"/>
+    </clipPath>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1200" height="380" rx="26" fill="url(#bg)"/>
+  <rect width="1200" height="380" rx="26" fill="url(#ambient-spring)"/>
+  <rect width="1200" height="380" rx="26" fill="url(#ambient-winter)"/>
+  <rect width="1200" height="380" rx="26" fill="url(#ambient-autumn)"/>
+  <rect x="1" y="1" width="1198" height="378" rx="25" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="2"/>
+
+  <!-- Subtle four-season motif dots on top-left -->
+  <g id="title-block" transform="translate(64 62)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <!-- Eyebrow with project star mark -->
+    <g transform="translate(0 0)">
+      <rect x="0" y="0" width="38" height="38" rx="10" fill="#171923" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"/>
+      <path d="M19 6 L21.4 16.6 L32 19 L21.4 21.4 L19 32 L16.6 21.4 L6 19 L16.6 16.6 Z" fill="url(#star-grad)"/>
+      <circle cx="19" cy="19" r="1.4" fill="#ffffff"/>
+      <text x="52" y="25" fill="#9fb0c9" font-size="18" font-weight="600" letter-spacing="1.4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">ANTIGRAVITY · PLUGIN</text>
+    </g>
+
+    <!-- Title -->
+    <text x="0" y="114" fill="#f4f6fa" font-size="56" font-weight="700" letter-spacing="-1.2">AGY Seasonal</text>
+    <text x="0" y="170" fill="#f4f6fa" font-size="56" font-weight="700" letter-spacing="-1.2">Touches</text>
+
+    <!-- Concrete description -->
+    <text x="0" y="216" fill="#c2cde0" font-size="23" font-weight="400">四季彩蛋 · 为输入框注入 12 套原生 Canvas 2D 氛围</text>
+
+    <!-- Compact feature metadata -->
+    <g transform="translate(0 250)" font-size="18" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#8fa0b8">
+      <circle cx="6" cy="-6" r="4" fill="#f4a8c4"/>
+      <text x="18" y="0">零依赖</text>
+
+      <circle cx="110" cy="-6" r="4" fill="#8ec8ff"/>
+      <text x="122" y="0">跨重启记忆</text>
+
+      <circle cx="252" cy="-6" r="4" fill="#f2a65a"/>
+      <text x="264" y="0">低消耗守护</text>
+
+      <circle cx="394" cy="-6" r="4" fill="#cfe4ff"/>
+      <text x="406" y="0">双色自适应</text>
+    </g>
+  </g>
+
+  <!-- Right-side project-native proof: Antigravity composer dual-layer specimen -->
+  <g id="composer-proof" transform="translate(698 54)">
+    <!-- Overhanging Top Overlay particles (sakura, meteor, firefly, maple, lantern, snow) -->
+    <g id="top-overlay">
+      <!-- Subtle top-edge ambient glow line -->
+      <path d="M18 118 Q130 98 225 112 T412 114" fill="none" stroke="url(#ridge-glow)" stroke-width="2" stroke-opacity="0.55" stroke-linecap="round"/>
+
+      <!-- Delicate floating seasonal marks above top border -->
+      <!-- Spring sakura petals -->
+      <ellipse cx="64" cy="48" rx="9" ry="4.5" transform="rotate(-28 64 48)" fill="#f4a8c4" fill-opacity="0.9"/>
+      <ellipse cx="118" cy="78" rx="6.5" ry="3.2" transform="rotate(24 118 78)" fill="#f9d1e1" fill-opacity="0.82"/>
+      <!-- Summer meteor streak + 4-point star -->
+      <path d="M168 38 L226 62" stroke="#8ec8ff" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.72"/>
+      <circle cx="226" cy="62" r="3" fill="#ffffff"/>
+      <path d="M276 28 L278.2 37.8 L288 40 L278.2 42.2 L276 52 L273.8 42.2 L264 40 L273.8 37.8 Z" fill="#cfe4ff" fill-opacity="0.86"/>
+      <!-- Autumn lantern & ginkgo dot -->
+      <rect x="314" y="48" width="16" height="21" rx="7" fill="#f2a65a" fill-opacity="0.85"/>
+      <circle cx="322" cy="66" r="3" fill="#fff0cc" fill-opacity="0.9"/>
+      <ellipse cx="206" cy="96" rx="7" ry="3.5" transform="rotate(-16 206 96)" fill="#f2a65a" fill-opacity="0.72"/>
+      <!-- Winter snow specks -->
+      <circle cx="152" cy="62" r="2.2" fill="#e6f1ff" fill-opacity="0.85"/>
+      <circle cx="248" cy="84" r="1.8" fill="#e6f1ff" fill-opacity="0.72"/>
+      <circle cx="350" cy="40" r="2.4" fill="#cfe4ff" fill-opacity="0.8"/>
+
+      <!-- Signature 28x28 frosted-glass circular sparkle switcher button -->
+      <g transform="translate(388 70)">
+        <circle cx="16" cy="16" r="16" fill="#ffffff" fill-opacity="0.09" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.2"/>
+        <path d="M16 8.5 L17.6 14.4 L23.5 16 L17.6 17.6 L16 23.5 L14.4 17.6 L8.5 16 L14.4 14.4 Z" fill="#f4f6fa" fill-opacity="0.92"/>
+      </g>
+    </g>
+
+    <!-- Composer Card -->
+    <g transform="translate(0 112)">
+      <rect width="430" height="128" rx="18" fill="url(#card-bg)" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.4"/>
+      <g clip-path="url(#composer-clip)">
+        <rect x="210" y="-20" width="240" height="130" fill="url(#corner-sakura)"/>
+        <rect x="-20" y="34" width="210" height="114" fill="url(#corner-frost)"/>
+        <!-- Subtle top snow/bloom ridge flush on card border -->
+        <rect x="0" y="0" width="430" height="2.5" fill="url(#ridge-glow)" fill-opacity="0.7"/>
+      </g>
+
+      <!-- Minimal composer placeholder UI -->
+      <text x="24" y="42" fill="#99a8c0" font-size="18" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif">Ask anything...</text>
+      <rect x="24" y="88" width="96" height="22" rx="11" fill="#ffffff" fill-opacity="0.07"/>
+      <circle cx="38" cy="99" r="4" fill="#cfe4ff"/>
+      <text x="49" y="104" fill="#b7c4d8" font-size="14" font-family="ui-monospace, Menlo, monospace">winter</text>
+
+      <!-- Send button cue -->
+      <circle cx="394" cy="98" r="15" fill="#cfe4ff" fill-opacity="0.18" stroke="#cfe4ff" stroke-opacity="0.45" stroke-width="1"/>
+      <path d="M394 103 L394 92 M389.5 96.5 L394 92 L398.5 96.5" fill="none" stroke="#e6f1ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Compact 4x3 preset matrix strip below composer -->
+    <g transform="translate(0 256)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="16">
+      <rect width="430" height="44" rx="12" fill="#141822" fill-opacity="0.9" stroke="#ffffff" stroke-opacity="0.10" stroke-width="1"/>
+
+      <circle cx="24" cy="22" r="5" fill="#f4a8c4"/>
+      <circle cx="39" cy="22" r="5" fill="#f4a8c4" fill-opacity="0.65"/>
+      <circle cx="54" cy="22" r="5" fill="#f4a8c4" fill-opacity="0.40"/>
+      <text x="68" y="27" fill="#d9e2f0">春</text>
+
+      <circle cx="128" cy="22" r="5" fill="#8ec8ff"/>
+      <circle cx="143" cy="22" r="5" fill="#8ec8ff" fill-opacity="0.65"/>
+      <circle cx="158" cy="22" r="5" fill="#8ec8ff" fill-opacity="0.40"/>
+      <text x="172" y="27" fill="#d9e2f0">夏</text>
+
+      <circle cx="232" cy="22" r="5" fill="#f2a65a"/>
+      <circle cx="247" cy="22" r="5" fill="#f2a65a" fill-opacity="0.65"/>
+      <circle cx="262" cy="22" r="5" fill="#f2a65a" fill-opacity="0.40"/>
+      <text x="276" y="27" fill="#d9e2f0">秋</text>
+
+      <circle cx="336" cy="22" r="5" fill="#cfe4ff"/>
+      <circle cx="351" cy="22" r="5" fill="#cfe4ff" fill-opacity="0.65"/>
+      <circle cx="366" cy="22" r="5" fill="#cfe4ff" fill-opacity="0.40"/>
+      <text x="380" y="27" fill="#d9e2f0">冬</text>
+    </g>
+  </g>
+</svg>

@@ -1692,15 +1692,6 @@
         moundLight: ['rgba(218,164,32,0.5)', 'rgba(186,132,18,0.28)'],
         draw: drawGinkgoLeaf,
       },
-      'autumn-osmanthus': {
-        count: 30, maxSettled: 38, speedMin: 9, speedMax: 18, wind: 5.5,
-        sizeMin: 1.5, sizeMax: 2.5, maxMound: 3.0,
-        darkColors: ['255,224,132', '248,204,96', '255,238,176'],
-        lightColors: ['206,152,28', '192,136,22', '218,174,56'],
-        moundDark: ['rgba(255,226,138,0.56)', 'rgba(232,184,78,0.32)'],
-        moundLight: ['rgba(212,162,38,0.5)', 'rgba(186,134,24,0.26)'],
-        draw: drawOsmanthusFlower,
-      },
     }[presetId];
 
     function spawnParticle(p, fromTop) {
@@ -3998,6 +3989,7 @@
     reducedMotion = false,
   }) {
     let currentPreset = presetId || 'spring-sakura';
+    let cachedThemeMode = getThemeMode();
     let destroyed = false;
     let isVisible = true;
     let isSuppressed = false;
@@ -4063,7 +4055,7 @@
         topRightRadius: rTR,
         bottomLeftRadius: rBL,
         presetId: currentPreset,
-        themeMode: getThemeMode(),
+        themeMode: cachedThemeMode,
       });
     }
 
@@ -4127,7 +4119,7 @@
         topLastFrameT = t;
         // Keep top-layer ambient atmosphere alive at full presence (matching official snow);
         // only the corner underlay fades out as text length grows (0 -> 24).
-        if (topCtx) topEngine.stepAndDraw(topCtx, t / 1000, dt, getThemeMode(), 1);
+        if (topCtx) topEngine.stepAndDraw(topCtx, t / 1000, dt, cachedThemeMode, 1);
       }
       topRaf = window.requestAnimationFrame(tickTop);
     }
@@ -4143,6 +4135,7 @@
 
     function measureAndResize() {
       if (destroyed) return;
+      cachedThemeMode = getThemeMode();
       const cw = cornerWrap.clientWidth;
       const ch = cornerWrap.clientHeight;
       if (cw > 0 && ch > 0) {
@@ -4162,7 +4155,7 @@
         topCtx = sizeCanvasDpr(topCanvas, canvasW, 124);
         topEngine.resize(canvasW, 124, { x: 11, y: 96, w: tw + 10 });
         if (reducedMotion) {
-          if (topCtx && !isSuppressed) topEngine.stepAndDraw(topCtx, 0, 0, getThemeMode(), 1);
+          if (topCtx && !isSuppressed) topEngine.stepAndDraw(topCtx, 0, 0, cachedThemeMode, 1);
         } else {
           startTopLoop();
         }
@@ -4238,13 +4231,14 @@
         }
         drawCorner();
         if (reducedMotion && topCtx && !isSuppressed) {
-          topEngine.stepAndDraw(topCtx, 0, 0, getThemeMode(), targetGrow);
+          topEngine.stepAndDraw(topCtx, 0, 0, cachedThemeMode, targetGrow);
         }
       },
       refreshTheme() {
+        cachedThemeMode = getThemeMode();
         drawCorner();
         if (reducedMotion && topCtx && !isSuppressed) {
-          topEngine.stepAndDraw(topCtx, 0, 0, getThemeMode(), targetGrow);
+          topEngine.stepAndDraw(topCtx, 0, 0, cachedThemeMode, targetGrow);
         }
       },
       setSuppressed(suppressed) {
