@@ -2595,11 +2595,64 @@
     let ledge = { x: 0, y: 0, w: 0 };
     let cornerY = new Float32Array(0);
 
+    const MAX_SPD = 38;
+    const MARGIN_X = 18;
+    const MARGIN_TOP = 12;
+    const MARGIN_BOT = 6;
+
+    function getBounds() {
+      const minX = MARGIN_X + 4;
+      const maxX = Math.max(minX, W - MARGIN_X - 4);
+      const minY = MARGIN_TOP + 2;
+      const maxY = Math.max(minY, ledge.y - 12);
+      return { minX, maxX, minY, maxY, usableW: Math.max(1, maxX - minX) };
+    }
+
+    function pickTarget(f) {
+      const { minX, maxX, minY, maxY, usableW } = getBounds();
+      const homeX = minX + f.homeU * usableW;
+      const roamSpan = Math.min(110, usableW * 0.22);
+      const loX = Math.max(minX, homeX - roamSpan);
+      const hiX = Math.min(maxX, homeX + roamSpan);
+      f.tx = loX + rnd() * Math.max(1, hiX - loX);
+      f.ty = minY + rnd() * Math.max(1, maxY - minY);
+      f.wanderTimer = 3.2 + rnd() * 4.5;
+    }
+
+    function assignHomeBands() {
+      const count = flies.length;
+      if (count === 0) return;
+      const slots = [];
+      for (let i = 0; i < count; i++) slots.push(i);
+      for (let i = count - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        const tmp = slots[i];
+        slots[i] = slots[j];
+        slots[j] = tmp;
+      }
+      for (let i = 0; i < count; i++) {
+        flies[i].homeU = clamp01((slots[i] + 0.15 + rnd() * 0.7) / count);
+      }
+    }
+
+    function clampSpeed(f) {
+      const spd = Math.hypot(f.vx, f.vy);
+      if (spd > MAX_SPD) {
+        const k = MAX_SPD / spd;
+        f.vx *= k;
+        f.vy *= k;
+      }
+    }
+
     function spawnFly(f) {
-      f.x = 18 + rnd() * Math.max(10, W - 36);
-      f.y = 14 + rnd() * Math.max(12, ledge.y - 18);
+      f.x = MARGIN_X + rnd() * Math.max(10, W - MARGIN_X * 2);
+      f.y = MARGIN_TOP + 2 + rnd() * Math.max(12, ledge.y - 18);
       f.vx = (rnd() - 0.5) * 12;
       f.vy = (rnd() - 0.5) * 7;
+      f.homeU = rnd();
+      f.tx = f.x;
+      f.ty = f.y;
+      f.wanderTimer = 0;
       f.r = 1.15 + rnd() * 1.05;
       f.ph = rnd() * Math.PI * 2;
       f.blinkSpd = 1.1 + rnd() * 1.6;
@@ -2704,26 +2757,48 @@
           cornerY = new Float32Array(n);
           for (let i = 0; i < n; i++) cornerY[i] = computeCornerDrop(i, n, 26);
           seedBlades();
+          for (const f of flies) f.perchBlade = -1;
         }
         if (flies.length === 0 && W > 0 && H > 0) {
           for (let i = 0; i < 18; i++) flies.push(spawnFly({}));
+          assignHomeBands();
+          for (const f of flies) pickTarget(f);
+        } else if (W > 0 && H > 0) {
+          const maxX = Math.max(MARGIN_X, W - MARGIN_X);
+          const maxY = Math.max(MARGIN_TOP, ledge.y - MARGIN_BOT);
+          for (const f of flies) {
+            if (f.x < MARGIN_X || f.x > maxX || f.y < MARGIN_TOP || f.y > maxY) {
+              f.x = Math.max(MARGIN_X, Math.min(maxX, f.x));
+              f.y = Math.max(MARGIN_TOP, Math.min(maxY, f.y));
+              pickTarget(f);
+            } else if (f.tx < MARGIN_X || f.tx > maxX || f.ty < MARGIN_TOP || f.ty > maxY) {
+              pickTarget(f);
+            }
+          }
         }
       },
       triggerType() {
-        // Perched fireflies gently lift off from grass tips
+        // Perched fireflies gently lift off from grass tips; flying ones scatter organically without corner-pinning
         for (const f of flies) {
           if (f.perchBlade >= 0) {
             f.perchBlade = -1;
-            f.vy = -(8 + rnd() * 12);
-            f.vx = (rnd() - 0.5) * 18;
+            f.vy = -(7 + rnd() * 9);
+            f.vx = (rnd() - 0.5) * 16;
+            pickTarget(f);
           } else if (rnd() < 0.25) {
-            f.vy -= 4 + rnd() * 7;
-            f.vx += (f.x < W * 0.5 ? -1 : 1) * (4 + rnd() * 8);
+            const ang = rnd() * Math.PI * 2;
+            const kick = 4 + rnd() * 6;
+            f.vx += Math.cos(ang) * kick;
+            f.vy += Math.sin(ang) * kick - 1.6;
+            clampSpeed(f);
           }
         }
       },
       triggerSend() {
-        for (const f of flies) f.perchBlade = -1;
+        for (const f of flies) {
+          f.perchBlade = -1;
+          pickTarget(f);
+        }
         const n = cornerY.length;
         if (n <= 48) return;
         const count = 10;
@@ -2853,6 +2928,9 @@
 
         // 2. Fireflies (flying or perched on grass tips)
         const shyLift = (1 - presence) * 14;
+        const usableW = Math.max(1, W - MARGIN_X * 2);
+        const minSep = Math.min(34, Math.max(18, usableW / 14));
+        const minSepSq = minSep * minSep;
         for (let idx = 0; idx < flies.length; idx++) {
           const f = flies[idx];
           if (dt > 0) {
@@ -2861,20 +2939,72 @@
               f.perchTimer -= dt;
               if (!b || presence < 0.45 || f.perchTimer <= 0) {
                 f.perchBlade = -1;
-                f.vy = -(7 + rnd() * 10);
+                f.vy = -(7 + rnd() * 9);
+                f.vx = (rnd() - 0.5) * 12;
+                pickTarget(f);
               } else {
                 f.x = lerp(f.x, b.tipX, Math.min(1, dt * 8));
                 f.y = lerp(f.y, b.tipY - 1, Math.min(1, dt * 8));
               }
             } else {
-              f.vx += (Math.sin(nowSec * 0.85 + f.ph) * 9 - f.vx * 0.7) * dt;
-              f.vy += (Math.cos(nowSec * 0.65 + f.ph) * 5 - shyLift * 0.35 - f.vy * 0.75) * dt;
+              // Gentle roaming target within each firefly's overlapping home band
+              f.wanderTimer -= dt;
+              const tdx = f.tx - f.x;
+              const tdy = f.ty - f.y;
+              const tDist = Math.hypot(tdx, tdy);
+              if (f.wanderTimer <= 0 || tDist < 14) {
+                pickTarget(f);
+              } else {
+                const pull = Math.min(1, tDist / 50) * 18;
+                f.vx += (tdx / tDist) * pull * dt;
+                f.vy += (tdy / tDist) * pull * dt;
+              }
+
+              // Organic wandering drift + gentle damping
+              f.vx += (Math.sin(nowSec * 0.85 + f.ph) * 7 - f.vx * 1.15) * dt;
+              f.vy += (Math.cos(nowSec * 0.65 + f.ph * 1.37) * 4.5 - shyLift * 0.35 - f.vy * 1.15) * dt;
+
+              // Adaptive soft separation force to prevent fireflies from clumping together
+              for (let j = 0; j < flies.length; j++) {
+                if (j === idx) continue;
+                const o = flies[j];
+                if (o.perchBlade >= 0) continue;
+                const sx = f.x - o.x;
+                const sy = f.y - o.y;
+                const dSq = sx * sx + sy * sy;
+                if (dSq < minSepSq) {
+                  const d = Math.sqrt(dSq);
+                  const nx = d > 0.01 ? sx / d : Math.cos(f.ph + idx);
+                  const ny = d > 0.01 ? sy / d : Math.sin(f.ph + idx);
+                  const push = (1 - d / minSep) * 28;
+                  f.vx += nx * push * dt;
+                  f.vy += ny * push * dt;
+                }
+              }
+
+              clampSpeed(f);
               f.x += f.vx * dt;
               f.y += f.vy * dt;
-              if (f.x < 12) f.vx += 14 * dt;
-              if (f.x > W - 12) f.vx -= 14 * dt;
-              if (f.y < 10) f.vy += 10 * dt;
-              if (f.y > ledge.y - 6) f.vy -= 12 * dt;
+
+              // Bounce cleanly inside safe bounds so fireflies never pin to walls/corners
+              const minX = MARGIN_X;
+              const maxX = Math.max(minX, W - MARGIN_X);
+              const minY = MARGIN_TOP;
+              const maxY = Math.max(minY, ledge.y - MARGIN_BOT);
+              if (f.x < minX) {
+                f.x = minX;
+                f.vx = Math.abs(f.vx) * 0.45 + 4;
+              } else if (f.x > maxX) {
+                f.x = maxX;
+                f.vx = -Math.abs(f.vx) * 0.45 - 4;
+              }
+              if (f.y < minY) {
+                f.y = minY;
+                f.vy = Math.abs(f.vy) * 0.45 + 3;
+              } else if (f.y > maxY) {
+                f.y = maxY;
+                f.vy = -Math.abs(f.vy) * 0.45 - 3;
+              }
 
               // Occasionally land on a nearby grass tip when calm
               if (presence > 0.65 && f.y > ledge.y - 16 && blades.length > 0 && rnd() < dt * 0.35) {
@@ -3272,41 +3402,78 @@
     };
   }
 
-  // 9. WINTER NEW-YEAR FIREWORKS (Ultra-refined hairline champagne-gold & ice-blue micro-fireworks with willow droop)
+  // 9. WINTER NEW-YEAR FIREWORKS (Layered willow / dual-ring peony / starburst / crackle micro-fireworks)
   function createWinterFireworksEngine() {
     const rnd = mulberry32(1319);
     const rockets = [];
     const sparks = [];
+    const embers = [];  // delicate falling dust motes shed by rising rockets
+    const pops = [];    // brief 4-point diffraction star flash at apex ignition
     const flashes = []; // localized reflection glints on the composer top border beneath each burst
     const queued = [];
     let W = 0;
     let H = 0;
     let ledge = { x: 0, y: 0, w: 0 };
     let cornerY = new Float32Array(0);
-    let nextAutoLaunch = 0.85;
+    let nextAutoLaunch = 0.75;
     let typeCooldown = 0;
+    let lastShape = '';
+    let lastColor = -1;
 
     const DARK_PALETTES = [
-      '255,204,96',  // rich champagne amber gold
-      '116,214,255', // crisp glacier ice cyan-blue
-      '244,148,212', // refined twilight rose-violet
+      '255,204,96',  // 0: champagne amber gold
+      '116,214,255', // 1: glacier ice cyan-blue
+      '244,148,212', // 2: twilight rose-violet
+      '255,242,208', // 3: warm champagne ivory
+      '128,236,212', // 4: cool jade mint
     ];
     const LIGHT_PALETTES = [
-      '214,138,24',  // warm amber gold
-      '42,134,218',  // crisp sapphire blue
-      '204,78,154',  // refined orchid rose
+      '214,138,24',  // 0: warm amber gold
+      '42,134,218',  // 1: crisp sapphire blue
+      '204,78,154',  // 2: refined orchid rose
+      '188,152,96',  // 3: antique champagne
+      '36,158,136',  // 4: muted jade teal
     ];
+    const CORE_PAIR = [3, 3, 0, 0, 3];
+    const SHAPES = ['willow', 'ring', 'burst', 'crackle'];
 
-    function launchRocket(targetU, mini = false, colorIdx = -1) {
+    function pickShape() {
+      const candidates = SHAPES.filter((s) => s !== lastShape);
+      const next = candidates[Math.floor(rnd() * candidates.length)];
+      lastShape = next;
+      return next;
+    }
+
+    function pickColor() {
+      // Favor gold, ice-blue, rose, and jade for primary shells; keep ivory mostly as accent/core
+      const pool = [0, 1, 2, 4, 0, 1].filter((c) => c !== lastColor);
+      const next = pool[Math.floor(rnd() * pool.length)];
+      lastColor = next;
+      return next;
+    }
+
+    function launchRocket(targetU, mini = false, opts = {}) {
       const n = cornerY.length;
-      if (n <= 72 || rockets.length >= 10) return;
+      if (n <= 72 || rockets.length >= 12) return;
       const u = typeof targetU === 'number' ? clamp01(targetU) : 0.14 + rnd() * 0.72;
       const lx = Math.round(32 + u * (n - 64));
       const startX = ledge.x + lx;
       const startY = ledge.y + (cornerY[lx] || 0) - 1;
-      const apexY = mini ? 26 + rnd() * 28 : 16 + rnd() * 30;
-      const travel = Math.max(24, startY - apexY);
-      const dur = mini ? 0.36 + rnd() * 0.12 : 0.48 + rnd() * 0.16;
+      const scale = typeof opts.scale === 'number' ? opts.scale : mini ? 0.72 : 0.92 + rnd() * 0.18;
+      const apexY = typeof opts.apexY === 'number'
+        ? opts.apexY
+        : mini
+          ? 28 + rnd() * 26
+          : (scale < 0.8 ? 28 + rnd() * 24 : 15 + rnd() * 26);
+      const travel = Math.max(22, startY - apexY);
+      const dur = mini ? 0.34 + rnd() * 0.12 : 0.44 + rnd() * 0.16;
+      const colorIdx = typeof opts.colorIdx === 'number' && opts.colorIdx >= 0
+        ? opts.colorIdx % DARK_PALETTES.length
+        : pickColor();
+      const coreColorIdx = typeof opts.coreColorIdx === 'number' && opts.coreColorIdx >= 0
+        ? opts.coreColorIdx % DARK_PALETTES.length
+        : CORE_PAIR[colorIdx];
+      const shape = opts.shape || (mini ? (rnd() < 0.4 ? 'burst' : 'ring') : pickShape());
       rockets.push({
         x: startX,
         y: startY,
@@ -3317,30 +3484,164 @@
         t: 0,
         dur,
         mini,
-        colorIdx: colorIdx >= 0 ? colorIdx % 3 : Math.floor(rnd() * 3),
+        scale,
+        shape,
+        colorIdx,
+        coreColorIdx,
+        emberTimer: 0.05 + rnd() * 0.04,
         trail: [{ x: startX, y: startY }],
       });
     }
 
-    function burstAt(x, y, mini, colorIdx) {
-      const count = mini ? 10 : 20;
-      const baseSpeed = mini ? 26 + rnd() * 12 : 42 + rnd() * 18;
-      if (flashes.length < 16) flashes.push({ x, colorIdx, life: 0, max: mini ? 0.65 : 1.05 });
+    function pushSpark(x, y, vx, vy, colorIdx, opts = {}) {
+      if (sparks.length >= 240) return;
+      sparks.push({
+        x,
+        y,
+        vx,
+        vy,
+        colorIdx,
+        life: 0,
+        max: opts.max || 1.2,
+        grav: opts.grav !== undefined ? opts.grav : 22,
+        dragBase: opts.dragBase !== undefined ? opts.dragBase : 0.16,
+        maxTrail: opts.maxTrail || 8,
+        width: opts.width || 0.82,
+        headScale: opts.headScale || 1,
+        twinklePh: rnd() * Math.PI * 2,
+        crackleFlicker: opts.crackleFlicker !== false,
+        splitAt: opts.splitAt || 0,
+        splitDone: false,
+        isChild: !!opts.isChild,
+        trail: [{ x, y }],
+      });
+    }
 
-      for (let i = 0; i < count && sparks.length < 160; i++) {
-        const ang = (i / count) * Math.PI * 2 + (rnd() - 0.5) * 0.22;
-        const spd = baseSpeed * (0.68 + rnd() * 0.42);
-        sparks.push({
+    function burstAt(rk) {
+      const { x, y, mini, scale, shape, colorIdx, coreColorIdx } = rk;
+      const s = mini ? 0.68 : scale;
+
+      if (flashes.length < 18) {
+        flashes.push({
           x,
-          y,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd * 0.85,
           colorIdx,
           life: 0,
-          max: (mini ? 0.85 : 1.35) + rnd() * 0.45,
-          twinklePh: rnd() * Math.PI * 2,
-          trail: [{ x, y }],
+          max: mini ? 0.65 : 1.15 * Math.max(0.85, s),
+          halfSpan: mini ? 46 : Math.round(56 * Math.max(0.85, s)),
         });
+      }
+
+      // Brief 4-point diffraction star flash right at ignition
+      if (pops.length < 12) {
+        pops.push({
+          x,
+          y,
+          colorIdx: coreColorIdx,
+          life: 0,
+          max: mini ? 0.14 : 0.2,
+          r: mini ? 0.9 : 1.35 * Math.max(0.85, s),
+        });
+      }
+
+      if (mini) {
+        const count = 10;
+        const baseSpeed = 24 + rnd() * 12;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + (rnd() - 0.5) * 0.24;
+          const spd = baseSpeed * (shape === 'burst' && i % 2 === 1 ? 0.58 : 0.72 + rnd() * 0.36);
+          pushSpark(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd * 0.85, i % 3 === 0 ? coreColorIdx : colorIdx, {
+            max: 0.78 + rnd() * 0.32,
+            grav: shape === 'burst' ? 14 : 18,
+            dragBase: 0.18,
+            maxTrail: 6,
+            width: 0.74,
+            headScale: 0.88,
+          });
+        }
+        return;
+      }
+
+      if (shape === 'willow') {
+        const count = Math.round(20 * Math.max(0.85, s));
+        const baseSpeed = (44 + rnd() * 16) * s;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + (rnd() - 0.5) * 0.2;
+          const spd = baseSpeed * (0.68 + rnd() * 0.42);
+          pushSpark(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd * 0.82, i % 5 === 0 ? coreColorIdx : colorIdx, {
+            max: 1.55 + rnd() * 0.48,
+            grav: 27,
+            dragBase: 0.14,
+            maxTrail: 10,
+            width: 0.82,
+          });
+        }
+      } else if (shape === 'ring') {
+        const outerCount = Math.round(18 * Math.max(0.85, s));
+        const outerSpeed = (48 + rnd() * 14) * s;
+        for (let i = 0; i < outerCount; i++) {
+          const ang = (i / outerCount) * Math.PI * 2 + (rnd() - 0.5) * 0.14;
+          const spd = outerSpeed * (0.9 + rnd() * 0.16);
+          pushSpark(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd * 0.86, colorIdx, {
+            max: 1.25 + rnd() * 0.35,
+            grav: 17,
+            dragBase: 0.18,
+            maxTrail: 8,
+            width: 0.84,
+          });
+        }
+        const innerCount = Math.round(10 * Math.max(0.85, s));
+        const innerSpeed = outerSpeed * 0.48;
+        const offset = rnd() * Math.PI * 2;
+        for (let i = 0; i < innerCount; i++) {
+          const ang = offset + (i / innerCount) * Math.PI * 2 + (rnd() - 0.5) * 0.18;
+          const spd = innerSpeed * (0.86 + rnd() * 0.24);
+          pushSpark(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd * 0.86, coreColorIdx, {
+            max: 0.88 + rnd() * 0.24,
+            grav: 13,
+            dragBase: 0.2,
+            maxTrail: 6,
+            width: 0.72,
+            headScale: 0.9,
+          });
+        }
+      } else if (shape === 'burst') {
+        const pairs = Math.round(11 * Math.max(0.85, s));
+        const total = pairs * 2;
+        const baseSpeed = (52 + rnd() * 14) * s;
+        for (let i = 0; i < total; i++) {
+          const isLong = i % 2 === 0;
+          const ang = (i / total) * Math.PI * 2 + (rnd() - 0.5) * 0.12;
+          const spd = baseSpeed * (isLong ? 0.92 + rnd() * 0.18 : 0.48 + rnd() * 0.16);
+          pushSpark(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd * 0.84, isLong ? colorIdx : coreColorIdx, {
+            max: (isLong ? 1.15 : 0.82) + rnd() * 0.28,
+            grav: isLong ? 13 : 10,
+            dragBase: 0.22,
+            maxTrail: isLong ? 9 : 5,
+            width: isLong ? 0.86 : 0.68,
+            headScale: isLong ? 1.05 : 0.85,
+          });
+        }
+      } else {
+        // crackle: sparser primary rays where a few tips split into delicate secondary sparks
+        const count = Math.round(15 * Math.max(0.85, s));
+        const baseSpeed = (44 + rnd() * 14) * s;
+        const splitPick = new Set();
+        const targetSplits = Math.min(5, Math.max(3, Math.round(count * 0.3)));
+        while (splitPick.size < targetSplits) {
+          splitPick.add(Math.floor(rnd() * count));
+        }
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + (rnd() - 0.5) * 0.2;
+          const spd = baseSpeed * (0.76 + rnd() * 0.34);
+          pushSpark(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd * 0.84, colorIdx, {
+            max: 1.2 + rnd() * 0.34,
+            grav: 19,
+            dragBase: 0.16,
+            maxTrail: 8,
+            width: 0.8,
+            splitAt: splitPick.has(i) ? 0.54 + rnd() * 0.14 : 0,
+          });
+        }
       }
     }
 
@@ -3357,20 +3658,26 @@
       },
       triggerType() {
         // Restrained mini micro-burst on typing (throttled so it stays classy)
-        if (typeCooldown <= 0 && rockets.length < 2) {
-          typeCooldown = 0.75;
+        if (typeCooldown <= 0 && rockets.length < 3) {
+          typeCooldown = 0.72;
           launchRocket(0.16 + rnd() * 0.68, true);
         }
       },
       triggerSend() {
-        // Graceful staggered trio of champagne-gold, ice-blue, and rose-gold fireworks
-        const positions = [0.22 + rnd() * 0.14, 0.46 + rnd() * 0.12, 0.70 + rnd() * 0.14];
-        for (let i = 0; i < positions.length && queued.length < 9; i++) {
-          queued.push({ delay: i * 0.15, u: positions[i], mini: false, colorIdx: i });
+        // Festive New Year mini-finale: balanced wing volleys leading into a centered dual-ring crown
+        const finale = [
+          { delay: 0.0, u: 0.18 + rnd() * 0.06, shape: 'willow', colorIdx: 0, coreColorIdx: 3, scale: 0.88 },
+          { delay: 0.14, u: 0.78 + rnd() * 0.06, shape: 'burst', colorIdx: 1, coreColorIdx: 3, scale: 0.9 },
+          { delay: 0.28, u: 0.34 + rnd() * 0.05, shape: 'crackle', colorIdx: 2, coreColorIdx: 0, scale: 0.86 },
+          { delay: 0.42, u: 0.63 + rnd() * 0.05, shape: 'willow', colorIdx: 4, coreColorIdx: 3, scale: 0.88 },
+          { delay: 0.58, u: 0.49 + rnd() * 0.04, shape: 'ring', colorIdx: 0, coreColorIdx: 2, scale: 1.16, apexY: 16 },
+        ];
+        for (let i = 0; i < finale.length && queued.length < 12; i++) {
+          queued.push({ mini: false, ...finale[i] });
         }
       },
       hasActiveBurst() {
-        return rockets.length > 0 || sparks.length > 0 || flashes.length > 0 || queued.length > 0;
+        return rockets.length > 0 || sparks.length > 0 || embers.length > 0 || pops.length > 0 || flashes.length > 0 || queued.length > 0;
       },
       stepAndDraw(ctx, nowSec, dt, themeMode, presence = 1) {
         ctx.clearRect(0, 0, W, H);
@@ -3383,20 +3690,33 @@
         if (dt > 0) {
           if (typeCooldown > 0) typeCooldown = Math.max(0, typeCooldown - dt);
 
-          // Process staggered send queue
+          // Process staggered send / paired idle queue
           for (let i = queued.length - 1; i >= 0; i--) {
             queued[i].delay -= dt;
             if (queued[i].delay <= 0) {
               const q = queued.splice(i, 1)[0];
-              launchRocket(q.u, q.mini, q.colorIdx);
+              launchRocket(q.u, q.mini, q);
             }
           }
 
-          // Calm, rhythmic idle launches so the winter night sky breathes gracefully
+          // Rhythmic idle launches, occasionally paired in depth (lead + smaller companion)
           nextAutoLaunch -= dt;
-          if (nextAutoLaunch <= 0 && rockets.length === 0 && sparks.length < 36) {
-            launchRocket(undefined, false);
-            nextAutoLaunch = 2.4 + rnd() * 1.5;
+          if (nextAutoLaunch <= 0 && rockets.length <= 1 && sparks.length < 56) {
+            const leadU = 0.16 + rnd() * 0.68;
+            launchRocket(leadU, false);
+            if (rnd() < 0.38 && queued.length < 10) {
+              const companionU = leadU < 0.5
+                ? Math.min(0.84, leadU + 0.24 + rnd() * 0.22)
+                : Math.max(0.16, leadU - 0.24 - rnd() * 0.22);
+              queued.push({
+                delay: 0.28 + rnd() * 0.24,
+                u: companionU,
+                mini: false,
+                scale: 0.72 + rnd() * 0.12,
+                apexY: 28 + rnd() * 20,
+              });
+            }
+            nextAutoLaunch = 2.0 + rnd() * 1.4;
           }
         }
 
@@ -3411,7 +3731,7 @@
           const k = 1 - fl.life / fl.max;
           const rgb = palette[fl.colorIdx];
           const lxCenter = Math.round(fl.x - ledge.x);
-          const halfSpan = 56;
+          const halfSpan = fl.halfSpan || 56;
           const startI = Math.max(20, lxCenter - halfSpan);
           const endI = Math.min(n - 20, lxCenter + halfSpan);
           if (endI > startI) {
@@ -3431,7 +3751,7 @@
           }
         }
 
-        // 2. Rising hairline rockets
+        // 2. Rising hairline rockets + sparse falling ember motes
         ctx.lineCap = 'round';
         for (let i = rockets.length - 1; i >= 0; i--) {
           const rk = rockets[i];
@@ -3442,9 +3762,25 @@
             rk.y = rk.startY - rk.travel * k;
             rk.trail.push({ x: rk.x, y: rk.y });
             if (rk.trail.length > 7) rk.trail.shift();
+
+            // Shed tiny drifting gold dust embers while climbing
+            rk.emberTimer -= dt;
+            if (rk.emberTimer <= 0 && rk.t < 0.88 && embers.length < 48) {
+              rk.emberTimer = rk.mini ? 0.14 + rnd() * 0.08 : 0.075 + rnd() * 0.05;
+              embers.push({
+                x: rk.x + (rnd() - 0.5) * 1.4,
+                y: rk.y + 1,
+                vx: (rnd() - 0.5) * 7,
+                vy: 7 + rnd() * 10,
+                colorIdx: rk.colorIdx,
+                life: 0,
+                max: 0.34 + rnd() * 0.22,
+                r: 0.48 + rnd() * 0.36,
+              });
+            }
           }
           if (rk.t >= 1) {
-            burstAt(rk.x, rk.y, rk.mini, rk.colorIdx);
+            burstAt(rk);
             rockets.splice(i, 1);
             continue;
           }
@@ -3455,37 +3791,95 @@
             tg.addColorStop(0, `rgba(${rgb},0)`);
             tg.addColorStop(1, `rgba(${rgb},${0.68 * presence})`);
             ctx.strokeStyle = tg;
-            ctx.lineWidth = 0.85;
+            ctx.lineWidth = rk.mini ? 0.72 : 0.86;
             ctx.beginPath();
             ctx.moveTo(first.x, first.y);
             for (let j = 1; j < rk.trail.length; j++) ctx.lineTo(rk.trail[j].x, rk.trail[j].y);
             ctx.stroke();
           }
-          drawAstronomicalStar(ctx, rk.x, rk.y, 0.72, 0.9 * presence, rgb, false);
+          drawAstronomicalStar(ctx, rk.x, rk.y, rk.mini ? 0.58 : 0.74, 0.9 * presence, rgb, false);
         }
 
-        // 3. Hairline gravity-drooping willow firework filaments
+        // Falling ember motes from rocket ascent
+        for (let i = embers.length - 1; i >= 0; i--) {
+          const em = embers[i];
+          if (dt > 0) {
+            em.life += dt;
+            em.x += em.vx * dt;
+            em.y += em.vy * dt;
+            em.vx *= Math.pow(0.4, dt);
+          }
+          if (em.life >= em.max || em.y > ledge.y + 2) {
+            embers.splice(i, 1);
+            continue;
+          }
+          const k = 1 - em.life / em.max;
+          const rgb = palette[em.colorIdx];
+          ctx.fillStyle = `rgba(${rgb},${k * k * 0.75 * presence})`;
+          ctx.beginPath();
+          ctx.arc(em.x, em.y, em.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3. Brief 4-point diffraction star flash at apex ignition
+        for (let i = pops.length - 1; i >= 0; i--) {
+          const p = pops[i];
+          if (dt > 0) p.life += dt;
+          if (p.life >= p.max) {
+            pops.splice(i, 1);
+            continue;
+          }
+          const u = p.life / p.max;
+          const alpha = (u < 0.25 ? u / 0.25 : Math.pow(1 - (u - 0.25) / 0.75, 1.5)) * presence;
+          const radius = p.r * (0.65 + 0.5 * easeOutCubic(u));
+          drawAstronomicalStar(ctx, p.x, p.y, radius, alpha, palette[p.colorIdx], true);
+        }
+
+        // 4. Hairline gravity-drooping willow, dual-ring, starburst & crackle filaments
         for (let i = sparks.length - 1; i >= 0; i--) {
           const sp = sparks[i];
           if (dt > 0) {
             sp.life += dt;
-            // Air drag slows radial expansion rapidly, then gentle gravity bends trails downward
-            const drag = Math.pow(0.16, dt);
+            const drag = Math.pow(sp.dragBase, dt);
             sp.vx *= drag;
-            sp.vy = sp.vy * drag + 22 * dt;
+            sp.vy = sp.vy * drag + sp.grav * dt;
             sp.x += sp.vx * dt;
             sp.y += sp.vy * dt;
             sp.trail.push({ x: sp.x, y: sp.y });
-            if (sp.trail.length > 8) sp.trail.shift();
+            if (sp.trail.length > sp.maxTrail) sp.trail.shift();
+
+            // Secondary miniature crackle split near the tip
+            if (sp.splitAt > 0 && !sp.splitDone && sp.life / sp.max >= sp.splitAt) {
+              sp.splitDone = true;
+              const subCount = 3;
+              const subOffset = rnd() * Math.PI * 2;
+              for (let s = 0; s < subCount; s++) {
+                const sa = subOffset + (s / subCount) * Math.PI * 2 + (rnd() - 0.5) * 0.4;
+                const ss = 10 + rnd() * 9;
+                pushSpark(sp.x, sp.y, Math.cos(sa) * ss, Math.sin(sa) * ss, 3, {
+                  max: 0.36 + rnd() * 0.18,
+                  grav: 16,
+                  dragBase: 0.22,
+                  maxTrail: 4,
+                  width: 0.56,
+                  headScale: 0.72,
+                  isChild: true,
+                });
+              }
+              if (pops.length < 12) {
+                pops.push({ x: sp.x, y: sp.y, colorIdx: 3, life: 0, max: 0.09, r: 0.55 });
+              }
+            }
           }
           if (sp.life >= sp.max || sp.y > ledge.y + 4) {
             sparks.splice(i, 1);
             continue;
           }
           const progress = sp.life / sp.max;
-          const fade = Math.pow(1 - progress, 1.35);
-          // Delicate magnesium crackle shimmer near the end of life
-          const crackle = progress > 0.55 ? 0.55 + 0.45 * Math.sin(nowSec * 28 + sp.twinklePh) : 1;
+          const fade = Math.pow(1 - progress, sp.isChild ? 1.5 : 1.32);
+          const crackle = sp.crackleFlicker && progress > 0.52
+            ? 0.52 + 0.48 * Math.sin(nowSec * 30 + sp.twinklePh)
+            : 1;
           const a = fade * crackle * 0.92 * presence;
           if (a < 0.02) continue;
 
@@ -3498,7 +3892,7 @@
             sg.addColorStop(0.88, `rgba(${rgb},${a * 0.96})`);
             sg.addColorStop(1, `rgba(255,252,246,${a * 0.92})`);
             ctx.strokeStyle = sg;
-            ctx.lineWidth = 0.82;
+            ctx.lineWidth = sp.width;
             ctx.beginPath();
             ctx.moveTo(tail.x, tail.y);
             for (let j = 1; j < sp.trail.length; j++) ctx.lineTo(sp.trail[j].x, sp.trail[j].y);
@@ -3506,13 +3900,14 @@
           }
 
           // Crisp pinpoint spark head (subtle tinted glow + white pinpoint)
+          const hs = sp.headScale;
           ctx.fillStyle = `rgba(${rgb},${clamp01(a * 0.65)})`;
           ctx.beginPath();
-          ctx.arc(sp.x, sp.y, progress < 0.25 ? 1.55 : 1.15, 0, Math.PI * 2);
+          ctx.arc(sp.x, sp.y, (progress < 0.25 ? 1.55 : 1.12) * hs, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = `rgba(255,252,246,${clamp01(a * 1.1)})`;
           ctx.beginPath();
-          ctx.arc(sp.x, sp.y, progress < 0.25 ? 0.72 : 0.52, 0, Math.PI * 2);
+          ctx.arc(sp.x, sp.y, (progress < 0.25 ? 0.72 : 0.5) * hs, 0, Math.PI * 2);
           ctx.fill();
         }
       },
